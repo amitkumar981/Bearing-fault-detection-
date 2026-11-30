@@ -1,9 +1,14 @@
+# Paths are relative to the project root. Use forward slashes on Windows too.
 paths:
   raw_data: data/raw/paderborn
   recording_registry: metadata/recording_registry.csv
   development_registry: data/interim/development_recordings.csv
   windows: data/interim/preprocessed_windows
   window_registry: metadata/preprocessed_window_registry.csv
+  features: data/processed/development_features_modular.csv
+  envelope_features: data/processed/development_features_with_envelope_modular.csv
+  model_artifact: models/reference_logistic_regression.joblib
+  evaluation_report: reports/model_evaluation.csv
 
 data:
   partition: development
@@ -13,3 +18,79 @@ preprocessing:
   fs_hz: 64000
   window_seconds: 1.0
   remove_mean: true
+
+# Windows start at sample zero, do not overlap, and drop incomplete tails.
+# No filtering, resampling, normalization or envelope edge guard is applied here.
+
+features:
+  kurtosis_bias: true
+  welch:
+    window: hann
+    nperseg: 8192
+    noverlap: 4096
+    nfft: null
+    detrend: constant
+    return_onesided: true
+    scaling: density
+    average: mean
+  bands_hz:
+    - [0, 2000]
+    - [2000, 5000]
+    - [5000, 12000]
+    - [12000, 32000]
+
+envelope:
+  carrier_hz: [9000, 11000]
+  filter_order: 4
+  filter_padtype: odd
+  filter_padlen: null
+  padding_s: 0.1
+  padding_mode: reflect
+  guard_s: 0.1
+  reference_speed_rpm: 1500
+  references_hz:
+    BPFO: 76.25
+    # Approximate: 8/2 * (1500/60) * (1 + 6.75/28.55), as in notebook 06.
+    BPFI: 123.64273204903678
+  peak_half_width_hz: 3
+  background_distance_hz: [5, 15]
+  welch:
+    window: hann
+    noverlap: 0
+    nfft: null
+    detrend: constant
+    return_onesided: true
+    scaling: density
+    average: mean
+
+# Reference classifier configuration.
+# Feature keys are mapped to the corresponding column names in the feature CSV
+# by evaluation.py.
+model:
+  name: logistic_regression
+  features:
+    - crest_factor
+    - pearson_kurtosis
+    - BPFO_ratio
+    - BPFI_ratio
+  preprocessing:
+    scaler: standard
+  classifier:
+    class_weight: balanced
+    max_iter: 1000
+
+evaluation:
+  threshold: 0.5
+  folds:
+    - fold: 1
+      train_bearings: [K002, KI04]
+      validation_bearings: [K001, KA04]
+    - fold: 2
+      train_bearings: [K002, KA04]
+      validation_bearings: [K001, KI04]
+    - fold: 3
+      train_bearings: [K001, KI04]
+      validation_bearings: [K002, KA04]
+    - fold: 4
+      train_bearings: [K001, KA04]
+      validation_bearings: [K002, KI04]

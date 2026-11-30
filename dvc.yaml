@@ -36,3 +36,75 @@ stages:
     outs:
       - ${paths.windows}
       - ${paths.window_registry}
+
+  feature_extraction:
+    cmd: python src/bearing_fault_detection/features.py
+    deps:
+      - src/bearing_fault_detection/features.py
+      - logging_config.py
+      - pyproject.toml
+      - requirements.txt
+      - ${paths.window_registry}
+      - ${paths.windows}
+    params:
+      - features
+      - preprocessing.fs_hz
+      - paths.window_registry
+      - paths.features
+    outs:
+      - ${paths.features}
+
+  envelope_extraction:
+    cmd: python src/bearing_fault_detection/envelope.py
+    deps:
+      - src/bearing_fault_detection/envelope.py
+      - src/bearing_fault_detection/data.py
+      - logging_config.py
+      - pyproject.toml
+      - requirements.txt
+      - ${paths.features}
+      - ${paths.raw_data}
+    params:
+      - envelope
+      - data.channel
+      - preprocessing.fs_hz
+      - preprocessing.window_seconds
+      - paths.features
+      - paths.raw_data
+      - paths.envelope_features
+    outs:
+      - ${paths.envelope_features}
+
+  model_training:
+    cmd: python src/bearing_fault_detection/model.py
+    deps:
+      - src/bearing_fault_detection/model.py
+      - logging_config.py
+      - pyproject.toml
+      - requirements.txt
+      - ${paths.envelope_features}
+    params:
+      - model
+      - paths.envelope_features
+      - paths.model_artifact
+    outs:
+      - ${paths.model_artifact}
+
+  model_evaluation:
+    cmd: python src/bearing_fault_detection/evaluation.py
+    deps:
+      - src/bearing_fault_detection/evaluation.py
+      - src/bearing_fault_detection/model.py
+      - logging_config.py
+      - pyproject.toml
+      - requirements.txt
+      - ${paths.model_artifact}
+      - ${paths.envelope_features}
+    params:
+      - model
+      - evaluation
+      - paths.model_artifact
+      - paths.envelope_features
+      - paths.evaluation_report
+    outs:
+      - ${paths.evaluation_report}

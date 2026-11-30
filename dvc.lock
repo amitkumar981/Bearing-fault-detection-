@@ -94,3 +94,263 @@ stages:
       hash: md5
       md5: d109976d90c7dea6eebac42dc1b686a5
       size: 372548
+  feature_extraction:
+    cmd: python src/bearing_fault_detection/features.py
+    deps:
+    - path: data/interim/preprocessed_windows
+      hash: md5
+      md5: 2eda25c57961069641cc682ea5873a54.dir
+      size: 555554816
+      nfiles: 272
+    - path: logging_config.py
+      hash: md5
+      md5: b6ee3dfdc4fe2695eb536c4bfae9a232
+      size: 1387
+    - path: metadata/preprocessed_window_registry.csv
+      hash: md5
+      md5: d109976d90c7dea6eebac42dc1b686a5
+      size: 372548
+    - path: pyproject.toml
+      hash: md5
+      md5: 013df8ddfcb3bc1a273a63f2c113590d
+      size: 447
+    - path: requirements.txt
+      hash: md5
+      md5: f2b475557c977550348ad457b4718053
+      size: 91
+    - path: src/bearing_fault_detection/features.py
+      hash: md5
+      md5: bb89e6fc8e9a7a3583ff07c3e61ad3b5
+      size: 5010
+    params:
+      params.yaml:
+        features:
+          kurtosis_bias: true
+          welch:
+            window: hann
+            nperseg: 8192
+            noverlap: 4096
+            nfft:
+            detrend: constant
+            return_onesided: true
+            scaling: density
+            average: mean
+          bands_hz:
+          - - 0
+            - 2000
+          - - 2000
+            - 5000
+          - - 5000
+            - 12000
+          - - 12000
+            - 32000
+        paths.features: data/processed/development_features_modular.csv
+        paths.window_registry: metadata/preprocessed_window_registry.csv
+        preprocessing.fs_hz: 64000
+    outs:
+    - path: data/processed/development_features_modular.csv
+      hash: md5
+      md5: 32675f5a29de354cbcd54b50d5bd81d7
+      size: 632464
+  envelope_extraction:
+    cmd: python src/bearing_fault_detection/envelope.py
+    deps:
+    - path: data/processed/development_features_modular.csv
+      hash: md5
+      md5: 32675f5a29de354cbcd54b50d5bd81d7
+      size: 632464
+    - path: data/raw/paderborn
+      hash: md5
+      md5: 7a81369fdabc3b8432892d4c52edaf99.dir
+      size: 4879850488
+      nfiles: 574
+    - path: logging_config.py
+      hash: md5
+      md5: b6ee3dfdc4fe2695eb536c4bfae9a232
+      size: 1387
+    - path: pyproject.toml
+      hash: md5
+      md5: 013df8ddfcb3bc1a273a63f2c113590d
+      size: 447
+    - path: requirements.txt
+      hash: md5
+      md5: f2b475557c977550348ad457b4718053
+      size: 91
+    - path: src/bearing_fault_detection/data.py
+      hash: md5
+      md5: 5e6932d6f864a8e0a5199331f9c15753
+      size: 2356
+    - path: src/bearing_fault_detection/envelope.py
+      hash: md5
+      md5: a576a72ef3073330f0515695d7df6775
+      size: 7367
+    params:
+      params.yaml:
+        data.channel: vibration_1
+        envelope:
+          carrier_hz:
+          - 9000
+          - 11000
+          filter_order: 4
+          filter_padtype: odd
+          filter_padlen:
+          padding_s: 0.1
+          padding_mode: reflect
+          guard_s: 0.1
+          reference_speed_rpm: 1500
+          references_hz:
+            BPFO: 76.25
+            BPFI: 123.64273204903678
+          peak_half_width_hz: 3
+          background_distance_hz:
+          - 5
+          - 15
+          welch:
+            window: hann
+            noverlap: 0
+            nfft:
+            detrend: constant
+            return_onesided: true
+            scaling: density
+            average: mean
+        paths.envelope_features: 
+          data/processed/development_features_with_envelope_modular.csv
+        paths.features: data/processed/development_features_modular.csv
+        paths.raw_data: data/raw/paderborn
+        preprocessing.fs_hz: 64000
+        preprocessing.window_seconds: 1.0
+    outs:
+    - path: data/processed/development_features_with_envelope_modular.csv
+      hash: md5
+      md5: bee4c594407148d60af0df3f34ce9bf4
+      size: 338155
+  model_training:
+    cmd: python src/bearing_fault_detection/model.py
+    deps:
+    - path: data/processed/development_features_with_envelope_modular.csv
+      hash: md5
+      md5: bee4c594407148d60af0df3f34ce9bf4
+      size: 338155
+    - path: logging_config.py
+      hash: md5
+      md5: b6ee3dfdc4fe2695eb536c4bfae9a232
+      size: 1387
+    - path: pyproject.toml
+      hash: md5
+      md5: 013df8ddfcb3bc1a273a63f2c113590d
+      size: 447
+    - path: requirements.txt
+      hash: md5
+      md5: f2b475557c977550348ad457b4718053
+      size: 91
+    - path: src/bearing_fault_detection/model.py
+      hash: md5
+      md5: c9371cbafd026af0f51e3b4d3d3a37db
+      size: 1727
+    params:
+      params.yaml:
+        model:
+          name: logistic_regression
+          features:
+          - crest_factor
+          - pearson_kurtosis
+          - BPFO_ratio
+          - BPFI_ratio
+          preprocessing:
+            scaler: standard
+          classifier:
+            class_weight: balanced
+            max_iter: 1000
+        paths.envelope_features: 
+          data/processed/development_features_with_envelope_modular.csv
+        paths.model_artifact: models/reference_logistic_regression.joblib
+    outs:
+    - path: models/reference_logistic_regression.joblib
+      hash: md5
+      md5: 912ab78e4beed58da6f96b5708691d84
+      size: 538
+  model_evaluation:
+    cmd: python src/bearing_fault_detection/evaluation.py
+    deps:
+    - path: data/processed/development_features_with_envelope_modular.csv
+      hash: md5
+      md5: bee4c594407148d60af0df3f34ce9bf4
+      size: 338155
+    - path: logging_config.py
+      hash: md5
+      md5: b6ee3dfdc4fe2695eb536c4bfae9a232
+      size: 1387
+    - path: models/reference_logistic_regression.joblib
+      hash: md5
+      md5: 912ab78e4beed58da6f96b5708691d84
+      size: 538
+    - path: pyproject.toml
+      hash: md5
+      md5: 013df8ddfcb3bc1a273a63f2c113590d
+      size: 447
+    - path: requirements.txt
+      hash: md5
+      md5: f2b475557c977550348ad457b4718053
+      size: 91
+    - path: src/bearing_fault_detection/evaluation.py
+      hash: md5
+      md5: f8dab230053dcd4be7bf34520dd50006
+      size: 11555
+    - path: src/bearing_fault_detection/model.py
+      hash: md5
+      md5: c9371cbafd026af0f51e3b4d3d3a37db
+      size: 1727
+    params:
+      params.yaml:
+        evaluation:
+          threshold: 0.5
+          folds:
+          - fold: 1
+            train_bearings:
+            - K002
+            - KI04
+            validation_bearings:
+            - K001
+            - KA04
+          - fold: 2
+            train_bearings:
+            - K002
+            - KA04
+            validation_bearings:
+            - K001
+            - KI04
+          - fold: 3
+            train_bearings:
+            - K001
+            - KI04
+            validation_bearings:
+            - K002
+            - KA04
+          - fold: 4
+            train_bearings:
+            - K001
+            - KA04
+            validation_bearings:
+            - K002
+            - KI04
+        model:
+          name: logistic_regression
+          features:
+          - crest_factor
+          - pearson_kurtosis
+          - BPFO_ratio
+          - BPFI_ratio
+          preprocessing:
+            scaler: standard
+          classifier:
+            class_weight: balanced
+            max_iter: 1000
+        paths.envelope_features: 
+          data/processed/development_features_with_envelope_modular.csv
+        paths.evaluation_report: reports/model_evaluation.csv
+        paths.model_artifact: models/reference_logistic_regression.joblib
+    outs:
+    - path: reports/model_evaluation.csv
+      hash: md5
+      md5: d4b07d2e781b80d7a2b849033e899586
+      size: 1352
