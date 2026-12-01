@@ -1,0 +1,15 @@
+services:
+  bearing-fault-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: paderborn-bearing-api:latest
+    container_name: paderborn-bearing-api
+    ports:
+      - "8000:8000"
+    volumes:
+      # These paths are read by api/api.py and inference.py using params.yaml.
+      - ./metadata:/app/metadata:ro
+      - ./models:/app/models:ro
+      - ./params.yaml:/app/params.yaml:ro
+    restart: unless-stopped
